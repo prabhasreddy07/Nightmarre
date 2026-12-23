@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ restaurant.name }} — CloudBite</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body data-page="restaurant" data-restaurant-id="{{ restaurant.restaurant_id }}">
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+        </span>
+        Cloud<span class="accent">Bite</span>
+      </a>
+      <nav class="nav-links" id="navLinks">
+        <a href="/" class="nav-link">Discover</a>
+        <a href="/orders" class="nav-link">Track Orders</a>
+        <a href="/admin" class="nav-link">Admin Console</a>
+      </nav>
+      <div class="nav-actions">
+        <span class="mode-pill {{ 'aws' if app_mode == 'AWS' else '' }}">
+          <span class="dot"></span>
+          <span>{{ app_mode_label }}</span>
+        </span>
+        <button class="cart-btn" id="openCartBtn" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+          <span>Cart</span>
+          <span class="cart-badge" id="cartBadge">0</span>
+        </button>
+        <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Toggle Menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div style="padding-top:18px">
+        <a href="/" style="font-size:0.88rem;font-weight:700;color:var(--ink-secondary)">← Back to all kitchens</a>
+      </div>
+
+      <!-- Restaurant Banner -->
+      <section class="rest-hero">
+        <img src="{{ restaurant.image_url }}" alt="{{ restaurant.name }}" class="rest-hero-bg" />
+        <div class="rest-hero-overlay"></div>
+        <div class="rest-hero-content">
+          <div>
+            <span class="badge {{ 'badge-open' if restaurant.is_open else 'badge-closed' }}">
+              {{ '● Open Now' if restaurant.is_open else '● Currently Closed' }}
+            </span>
+            <h1>{{ restaurant.name }}</h1>
+            <p style="max-width:620px;opacity:0.92;margin-bottom:12px">{{ restaurant.description }}</p>
+            <div class="rest-hero-meta">
+              <span class="rating-pill">★ {{ restaurant.rating }} ({{ restaurant.review_count }})</span>
+              <span>{{ restaurant.cuisine }} · {{ restaurant.price_tier }}</span>
+              <span>⏱ {{ restaurant.delivery_time_mins }} mins</span>
+              <span>Delivery ₹{{ restaurant.delivery_fee }}</span>
+              <span>Min order ₹{{ restaurant.min_order }}</span>
+            </div>
+            <div style="font-size:0.82rem;opacity:0.82;margin-top:8px">📍 {{ restaurant.address }}</div>
+          </div>
+          <a href="/admin#menu" class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.35)">Edit Menu in Admin</a>
+        </div>
+      </section>
+
+      <!-- Menu Controls -->
+      <section class="section" style="padding-top: 0;">
+        <div class="filter-bar">
+          <div class="chip-group" id="menuCategoryChips">
+            <button type="button" class="chip active" data-category="all">All Dishes</button>
+          </div>
+          <div class="filter-controls">
+            <input type="text" id="menuSearchInput" class="text-input" placeholder="Search dishes..." style="min-width:210px" />
+            <button type="button" class="toggle-chip" id="menuVegToggle">
+              <span class="diet-dot"></span> Veg Only
+            </button>
+          </div>
+        </div>
+
+        <div class="menu-grid" id="menuGrid">
+          <div class="skeleton-card" style="height:150px"></div>
+          <div class="skeleton-card" style="height:150px"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div><strong>CloudBite</strong> — Ordering from {{ restaurant.name }}</div>
+      <div class="footer-links">
+        <a href="/">Discover</a>
+        <a href="/orders">Orders</a>
+        <a href="/admin">Admin</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Shared Cart Drawer -->
+  <div class="overlay" id="overlay"></div>
+  <aside class="drawer" id="cartDrawer" aria-label="Shopping Cart">
+    <div class="drawer-header">
+      <div>
+        <h3>Your Order Bag</h3>
+        <small id="cartRestLabel" style="color:var(--ink-muted)">Empty bag</small>
+      </div>
+      <button type="button" class="icon-close" id="closeCartBtn" aria-label="Close Cart">✕</button>
+    </div>
+    <div class="drawer-body" id="cartBody"></div>
+    <div class="drawer-footer" id="cartFooter"></div>
+  </aside>
+
+  <!-- Checkout Modal -->
+  <div class="modal" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+    <div class="modal-header">
+      <h3 id="checkoutTitle">Complete Your Order</h3>
+      <button type="button" class="icon-close" data-close-modal="checkoutModal" aria-label="Close">✕</button>
+    </div>
+    <form id="checkoutForm">
+      <div class="modal-body">
+        <div id="checkoutError" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;background:var(--red-soft);color:var(--red);font-size:0.85rem;font-weight:600;"></div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="custName">Full Name *</label>
+            <input id="custName" name="customer_name" class="text-input" required placeholder="e.g. Priya Menon" />
+          </div>
+          <div class="form-group">
+            <label for="custPhone">Phone Number *</label>
+            <input id="custPhone" name="customer_phone" class="text-input" required placeholder="+91 98765 43210" />
+          </div>
+          <div class="form-group full">
+            <label for="custEmail">Email for SNS Order Updates *</label>
+            <input id="custEmail" name="customer_email" type="email" class="text-input" required placeholder="priya@example.com" />
+          </div>
+          <div class="form-group full">
+            <label for="custAddress">Delivery Address *</label>
+            <textarea id="custAddress" name="delivery_address" class="textarea-input" required placeholder="Flat / House No., Street, Landmark, City"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="payMethod">Payment Method</label>
+            <select id="payMethod" name="payment_method" class="select-input">
+              <option value="UPI">UPI Instant Pay</option>
+              <option value="CARD">Credit / Debit Card</option>
+              <option value="WALLET">CloudBite Wallet</option>
+              <option value="COD">Cash on Delivery</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="deliveryNotes">Delivery Instructions</label>
+            <input id="deliveryNotes" name="delivery_notes" class="text-input" placeholder="Leave at gate / extra cutlery" />
+          </div>
+        </div>
+        <div id="checkoutSummaryBox" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--border);font-size:0.86rem;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="checkoutModal">Back to Bag</button>
+        <button type="submit" class="btn btn-primary" id="placeOrderBtn">Place Order & Notify</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

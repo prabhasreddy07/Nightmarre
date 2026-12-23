@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Operations Console — CloudBite</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body data-page="admin">
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+        </span>
+        Cloud<span class="accent">Bite</span>
+      </a>
+      <nav class="nav-links" id="navLinks">
+        <a href="/" class="nav-link">Discover</a>
+        <a href="/orders" class="nav-link">Track Orders</a>
+        <a href="/admin" class="nav-link active">Admin Console</a>
+      </nav>
+      <div class="nav-actions">
+        <span class="mode-pill {{ 'aws' if app_mode == 'AWS' else '' }}">
+          <span class="dot"></span>
+          <span>{{ app_mode_label }}</span>
+        </span>
+        <button class="cart-btn" id="openCartBtn" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+          <span>Cart</span>
+          <span class="cart-badge" id="cartBadge">0</span>
+        </button>
+        <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Toggle Menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <section class="page-banner">
+        <div class="section-header" style="margin-bottom:0">
+          <div>
+            <h1>Operations & Cloud Console</h1>
+            <p>Manage DynamoDB restaurants, menu catalogs, order fulfillment, and Amazon SNS alerts.</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn btn-outline btn-sm" id="addRestModalBtn">+ New Restaurant</button>
+            <button type="button" class="btn btn-primary btn-sm" id="addMenuModalBtn">+ New Menu Item</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- KPI Summary -->
+      <section class="kpi-grid" id="adminKpis">
+        <div class="kpi-card">
+          <div class="kpi-label">Partner Kitchens</div>
+          <div class="kpi-value" id="kpiRestaurants">—</div>
+          <div class="kpi-sub" id="kpiOpenRest">Loading...</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Menu Dishes</div>
+          <div class="kpi-value" id="kpiMenu">—</div>
+          <div class="kpi-sub" id="kpiMenuAvail">Loading...</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Orders & Revenue</div>
+          <div class="kpi-value" id="kpiRevenue">—</div>
+          <div class="kpi-sub" id="kpiOrders">Loading...</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">SNS Events Dispatched</div>
+          <div class="kpi-value" id="kpiNotifications">—</div>
+          <div class="kpi-sub" id="kpiMode">{{ app_mode_label }}</div>
+        </div>
+      </section>
+
+      <!-- Navigation Tabs -->
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="orders">Order Queue</button>
+        <button type="button" class="tab-btn" data-tab="restaurants">Restaurants CRUD</button>
+        <button type="button" class="tab-btn" data-tab="menu">Menu CRUD</button>
+        <button type="button" class="tab-btn" data-tab="diagnostics">AWS & SNS Diagnostics</button>
+      </div>
+
+      <!-- Tab: Order Queue -->
+      <section class="tab-panel active" id="tab-orders" style="margin-bottom:48px">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>Restaurant</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Advance Lifecycle (Triggers SNS)</th>
+              </tr>
+            </thead>
+            <tbody id="adminOrdersBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab: Restaurants CRUD -->
+      <section class="tab-panel" id="tab-restaurants" style="margin-bottom:48px">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+          <button type="button" class="btn btn-primary btn-sm" id="addRestTabBtn">+ Add Restaurant</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Restaurant</th>
+                <th>Cuisine</th>
+                <th>Rating</th>
+                <th>ETA / Fee</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminRestaurantsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab: Menu CRUD -->
+      <section class="tab-panel" id="tab-menu" style="margin-bottom:48px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+          <select id="adminMenuRestFilter" class="select-input">
+            <option value="">All Restaurants</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" id="addMenuTabBtn">+ Add Menu Item</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dish</th>
+                <th>Restaurant</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Diet / Flags</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminMenuBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab: Diagnostics -->
+      <section class="tab-panel" id="tab-diagnostics" style="margin-bottom:48px">
+        <div class="diag-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h3>AWS Runtime Status</h3>
+              <button type="button" class="btn btn-outline btn-sm" id="refreshDiagBtn">↻ Refresh</button>
+            </div>
+            <div class="kv-list" id="diagDetails"></div>
+            <div id="demoResetWrap" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:none">
+              <p style="font-size:0.82rem;color:var(--ink-muted);margin-bottom:10px">
+                Reset local JSON demo storage back to default seeded restaurants, menus, orders, and notifications.
+              </p>
+              <button type="button" class="btn btn-danger btn-sm" id="resetDemoBtn">Reset Demo Data</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Test Amazon SNS Publisher</h3>
+            </div>
+            <form id="testSnsForm">
+              <div class="form-group">
+                <label for="snsSubject">Notification Subject</label>
+                <input id="snsSubject" class="text-input" value="CloudBite Cloud Alert Test" required />
+              </div>
+              <div class="form-group">
+                <label for="snsMessage">Message Payload</label>
+                <textarea id="snsMessage" class="textarea-input" required>Kitchen fulfillment check passed — CloudBite event pipeline is healthy.</textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">Publish Test Notification</button>
+            </form>
+            <h4 style="margin:20px 0 10px;font-size:0.9rem">Recent SNS Event Log</h4>
+            <div class="notif-list" id="adminNotifList" style="max-height:280px"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div><strong>CloudBite</strong> — Admin Console · Zero static AWS keys enforced</div>
+      <div class="footer-links">
+        <a href="/">Discover</a>
+        <a href="/orders">Orders</a>
+        <a href="/api/health" target="_blank" rel="noopener">Health JSON</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Overlay -->
+  <div class="overlay" id="overlay"></div>
+
+  <!-- Restaurant Form Modal -->
+  <div class="modal" id="restaurantModal" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h3 id="restModalTitle">Add Restaurant</h3>
+      <button type="button" class="icon-close" data-close-modal="restaurantModal">✕</button>
+    </div>
+    <form id="restaurantForm">
+      <div class="modal-body">
+        <input type="hidden" id="restEditId" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="restName">Restaurant Name *</label>
+            <input id="restName" class="text-input" required placeholder="e.g. Coastal Curry Co." />
+          </div>
+          <div class="form-group">
+            <label for="restCuisine">Cuisine *</label>
+            <input id="restCuisine" class="text-input" required placeholder="Indian, Pizza, Sushi..." />
+          </div>
+          <div class="form-group full">
+            <label for="restTagline">Tagline</label>
+            <input id="restTagline" class="text-input" placeholder="Short appetizing tagline" />
+          </div>
+          <div class="form-group full">
+            <label for="restDescription">Description</label>
+            <textarea id="restDescription" class="textarea-input" placeholder="Kitchen story and specialties"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="restRating">Rating (1–5)</label>
+            <input id="restRating" type="number" step="0.1" min="1" max="5" class="text-input" value="4.6" />
+          </div>
+          <div class="form-group">
+            <label for="restEta">Delivery Time (mins)</label>
+            <input id="restEta" type="number" min="10" max="120" class="text-input" value="25" />
+          </div>
+          <div class="form-group">
+            <label for="restFee">Delivery Fee (₹)</label>
+            <input id="restFee" type="number" min="0" max="500" class="text-input" value="29" />
+          </div>
+          <div class="form-group">
+            <label for="restMinOrder">Min Order (₹)</label>
+            <input id="restMinOrder" type="number" min="0" max="5000" class="text-input" value="199" />
+          </div>
+          <div class="form-group">
+            <label for="restTier">Price Tier</label>
+            <select id="restTier" class="select-input">
+              <option value="₹">₹ (Budget)</option>
+              <option value="₹₹" selected>₹₹ (Moderate)</option>
+              <option value="₹₹₹">₹₹₹ (Premium)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="restAddress">Address</label>
+            <input id="restAddress" class="text-input" placeholder="Street & locality" />
+          </div>
+          <div class="form-group full">
+            <label for="restTags">Tags (comma separated)</label>
+            <input id="restTags" class="text-input" placeholder="Biryani, Tandoor, Late Night" />
+          </div>
+          <div class="form-group full">
+            <label for="restImageUrl">Image URL (optional — auto-assigned by cuisine if empty)</label>
+            <input id="restImageUrl" class="text-input" placeholder="/static/images/rest-spice.jpg" />
+          </div>
+          <div class="form-group full">
+            <div class="checkbox-row">
+              <label class="checkbox-label"><input type="checkbox" id="restIsOpen" checked /> Open for Orders</label>
+              <label class="checkbox-label"><input type="checkbox" id="restFeatured" /> Featured on Homepage</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="restaurantModal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="saveRestBtn">Save Restaurant</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Menu Item Form Modal -->
+  <div class="modal" id="menuModal" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h3 id="menuModalTitle">Add Menu Item</h3>
+      <button type="button" class="icon-close" data-close-modal="menuModal">✕</button>
+    </div>
+    <form id="menuForm">
+      <div class="modal-body">
+        <input type="hidden" id="menuEditItemId" />
+        <input type="hidden" id="menuEditRestId" />
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="menuRestSelect">Restaurant *</label>
+            <select id="menuRestSelect" class="select-input" required></select>
+          </div>
+          <div class="form-group">
+            <label for="menuName">Dish Name *</label>
+            <input id="menuName" class="text-input" required placeholder="e.g. Masala Dosa" />
+          </div>
+          <div class="form-group">
+            <label for="menuCategory">Category *</label>
+            <input id="menuCategory" class="text-input" required placeholder="Mains, Starters, Drinks..." />
+          </div>
+          <div class="form-group full">
+            <label for="menuDescription">Description</label>
+            <textarea id="menuDescription" class="textarea-input" placeholder="Ingredients and serving notes"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="menuPrice">Price (₹) *</label>
+            <input id="menuPrice" type="number" step="0.01" min="1" class="text-input" required placeholder="249" />
+          </div>
+          <div class="form-group">
+            <label for="menuSpice">Spice Level</label>
+            <select id="menuSpice" class="select-input">
+              <option value="None">None</option>
+              <option value="Mild">Mild</option>
+              <option value="Medium">Medium</option>
+              <option value="Hot">Hot</option>
+              <option value="Fiery">Fiery</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="menuCalories">Calories (kcal)</label>
+            <input id="menuCalories" type="number" min="0" class="text-input" value="420" />
+          </div>
+          <div class="form-group">
+            <label for="menuPrep">Prep Time (mins)</label>
+            <input id="menuPrep" type="number" min="1" class="text-input" value="15" />
+          </div>
+          <div class="form-group full">
+            <div class="checkbox-row">
+              <label class="checkbox-label"><input type="checkbox" id="menuIsVeg" checked /> Vegetarian</label>
+              <label class="checkbox-label"><input type="checkbox" id="menuBestseller" /> Bestseller</label>
+              <label class="checkbox-label"><input type="checkbox" id="menuAvailable" checked /> Available</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="menuModal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="saveMenuBtn">Save Dish</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Shared Cart Drawer -->
+  <aside class="drawer" id="cartDrawer" aria-label="Shopping Cart">
+    <div class="drawer-header">
+      <div>
+        <h3>Your Order Bag</h3>
+        <small id="cartRestLabel" style="color:var(--ink-muted)">Empty bag</small>
+      </div>
+      <button type="button" class="icon-close" id="closeCartBtn">✕</button>
+    </div>
+    <div class="drawer-body" id="cartBody"></div>
+    <div class="drawer-footer" id="cartFooter"></div>
+  </aside>
+
+  <!-- Checkout Modal -->
+  <div class="modal" id="checkoutModal" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h3>Complete Your Order</h3>
+      <button type="button" class="icon-close" data-close-modal="checkoutModal">✕</button>
+    </div>
+    <form id="checkoutForm">
+      <div class="modal-body">
+        <div id="checkoutError" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;background:var(--red-soft);color:var(--red);font-size:0.85rem;font-weight:600;"></div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="custName">Full Name *</label>
+            <input id="custName" name="customer_name" class="text-input" required placeholder="e.g. Priya Menon" />
+          </div>
+          <div class="form-group">
+            <label for="custPhone">Phone Number *</label>
+            <input id="custPhone" name="customer_phone" class="text-input" required placeholder="+91 98765 43210" />
+          </div>
+          <div class="form-group full">
+            <label for="custEmail">Email for SNS Order Updates *</label>
+            <input id="custEmail" name="customer_email" type="email" class="text-input" required placeholder="priya@example.com" />
+          </div>
+          <div class="form-group full">
+            <label for="custAddress">Delivery Address *</label>
+            <textarea id="custAddress" name="delivery_address" class="textarea-input" required placeholder="Flat / House No., Street, Landmark, City"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="payMethod">Payment Method</label>
+            <select id="payMethod" name="payment_method" class="select-input">
+              <option value="UPI">UPI Instant Pay</option>
+              <option value="CARD">Credit / Debit Card</option>
+              <option value="WALLET">CloudBite Wallet</option>
+              <option value="COD">Cash on Delivery</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="deliveryNotes">Delivery Instructions</label>
+            <input id="deliveryNotes" name="delivery_notes" class="text-input" placeholder="Leave at gate / extra cutlery" />
+          </div>
+        </div>
+        <div id="checkoutSummaryBox" style="margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--border);font-size:0.86rem;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="checkoutModal">Back to Bag</button>
+        <button type="submit" class="btn btn-primary" id="placeOrderBtn">Place Order & Notify</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
